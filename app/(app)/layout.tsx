@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/actions/profile";
 import { seedExercisesIfEmpty } from "@/lib/actions/exercises";
@@ -8,6 +9,11 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Reading cookies forces dynamic rendering on every request
+  const cookieStore = await cookies();
+  const auth = cookieStore.get("auth");
+  if (!auth || auth.value !== "1") redirect("/login");
+
   const profile = await getProfile();
   if (!profile) redirect("/setup");
 
