@@ -27,7 +27,7 @@ export default function LoginPage() {
     if (res.ok) {
       router.push("/dashboard");
     } else {
-      setError("Wrong password.");
+      setError(res.status === 401 ? "Wrong password." : "Server error. Check the app configuration.");
       setLoading(false);
     }
   }

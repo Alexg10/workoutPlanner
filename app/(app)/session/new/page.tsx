@@ -56,6 +56,7 @@ export default function NewSessionPage() {
   const [plan, setPlan] = useState<PlanExercise[]>([]);
   const [rationale, setRationale] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<"loading" | "ready" | "manual">("loading");
+  const [aiError, setAiError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,6 +82,7 @@ export default function NewSessionPage() {
       setRationale(result.rationale);
       setAiStatus("ready");
     } else {
+      setAiError(result.message);
       setAiStatus("manual");
     }
   }
@@ -221,7 +223,7 @@ export default function NewSessionPage() {
       {aiStatus === "manual" && (
         <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 text-xs text-muted-foreground">
           <Sparkles className="size-4 shrink-0" />
-          AI unavailable.{" "}
+          {aiError ?? "AI unavailable."}{" "}
           <button className="underline" onClick={loadAISuggestion}>Retry</button>
         </div>
       )}

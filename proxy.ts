@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { AUTH_COOKIE, isValidAuthToken } from "@/lib/auth";
 
-const PUBLIC_PATHS = ["/login", "/api/auth"];
+// Exact matches only. Manifest and icons are public so the PWA can be installed.
+const PUBLIC_PATHS = ["/login", "/api/auth", "/manifest.webmanifest", "/icon", "/apple-icon"];
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow public paths
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  // A Server Action can be POSTed to any URL, so public paths never allow one.
+  const isServerAction = request.headers.has("next-action");
+
+  if (PUBLIC_PATHS.includes(pathname) && !isServerAction) {
     return NextResponse.next();
   }
 
-  const auth = request.cookies.get("auth");
-  if (!auth || auth.value !== "1") {
+  if (!(await isValidAuthToken(request.cookies.get(AUTH_COOKIE)?.value))) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
@@ -20,5 +23,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon\\.ico$).*)"],
 };

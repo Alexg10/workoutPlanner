@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/actions/profile";
 import { seedExercisesIfEmpty } from "@/lib/actions/exercises";
 import { Nav } from "@/components/nav";
+import { AUTH_COOKIE, isValidAuthToken } from "@/lib/auth";
 
 export default async function AppLayout({
   children,
@@ -11,8 +12,7 @@ export default async function AppLayout({
 }) {
   // Reading cookies forces dynamic rendering on every request
   const cookieStore = await cookies();
-  const auth = cookieStore.get("auth");
-  if (!auth || auth.value !== "1") redirect("/login");
+  if (!(await isValidAuthToken(cookieStore.get(AUTH_COOKIE)?.value))) redirect("/login");
 
   const profile = await getProfile();
   if (!profile) redirect("/setup");

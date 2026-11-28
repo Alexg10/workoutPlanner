@@ -1,6 +1,5 @@
 "use server";
 
-import Anthropic from "@anthropic-ai/sdk";
 import { db } from "@/db";
 import {
   sessions,
@@ -13,8 +12,7 @@ import { eq, desc, and, gte, isNull, count } from "drizzle-orm";
 import { format, subDays } from "date-fns";
 import { createSession } from "./sessions";
 import { revalidatePath } from "next/cache";
-
-const client = new Anthropic();
+import { generateJSON, LLMError } from "@/lib/llm";
 
 // ─── Prerequisites ────────────────────────────────────────────────────────────
 
@@ -180,24 +178,9 @@ RULES:
 6. Mobility block: isMobilityBlock=true, sets=1, reps=1, weightKg=0
 7. Exercise names must match EXACTLY from the list above
 
-Return ONLY valid JSON, no markdown, no other text:
-{
-  "rationale": "one concise sentence explaining why this session was chosen",
-  "exercises": [
-    { "exerciseName": "exact name", "sets": 3, "reps": 8, "weightKg": 80, "isMobilityBlock": false }
-  ]
-}`;
+Also give a rationale: one concise sentence explaining why this session was chosen.`;
 
-  const message = await client.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 1024,
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  const text =
-    message.content[0].type === "text" ? message.content[0].text.trim() : "";
-  const jsonText = text.replace(/^```json?\n?/, "").replace(/\n?```$/, "");
-  const parsed = JSON.parse(jsonText) as {
+  const parsed = await generateJSON<{
     rationale: string;
     exercises: Array<{
       exerciseName: string;
@@ -206,7 +189,33 @@ Return ONLY valid JSON, no markdown, no other text:
       weightKg: number;
       isMobilityBlock: boolean;
     }>;
-  };
+  }>({
+    prompt,
+    schemaName: "workout_session",
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["rationale", "exercises"],
+      properties: {
+        rationale: { type: "string" },
+        exercises: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["exerciseName", "sets", "reps", "weightKg", "isMobilityBlock"],
+            properties: {
+              exerciseName: { type: "string", enum: allExercises.map((e) => e.name) },
+              sets: { type: "integer" },
+              reps: { type: "integer" },
+              weightKg: { type: "number" },
+              isMobilityBlock: { type: "boolean" },
+            },
+          },
+        },
+      },
+    },
+  });
 
   const exerciseMap = new Map(allExercises.map((e) => [e.name.toLowerCase(), e]));
 
@@ -217,7 +226,8 @@ Return ONLY valid JSON, no markdown, no other text:
       return {
         exercise: ex,
         isMobilityBlock: e.isMobilityBlock,
-        sets: Array.from({ length: e.sets }, () => ({
+        // The schema does not bound numbers, so clamp the set count
+        sets: Array.from({ length: Math.min(Math.max(e.sets, 1), 10) }, () => ({
           plannedReps: e.reps,
           plannedWeightKg: e.weightKg,
         })),
@@ -253,7 +263,8 @@ export async function suggestSessionPlan(): Promise<
     return { status: "success", rationale: plan.rationale, exercises: plan.exercises };
   } catch (err) {
     console.error("AI plan suggestion failed:", err);
-    return { status: "error", message: "Could not generate a plan. Build it manually." };
+    const reason = err instanceof LLMError ? err.message : "Could not generate a plan.";
+    return { status: "error", message: `${reason} Build it manually.` };
   }
 }
 
@@ -302,7 +313,11 @@ export async function generateDailySession(): Promise<
     return { status: "success", sessionId: session.id, rationale: plan.rationale };
   } catch (err) {
     console.error("AI session generation failed:", err);
-    return { status: "error", message: "Could not generate session. Try again or build one manually." };
+    const message =
+      err instanceof LLMError
+        ? err.message
+        : "Could not generate session. Try again or build one manually.";
+    return { status: "error", message };
   }
 }
 
@@ -318,26 +333,28 @@ export async function getAIBonusExercise(
       .from(exercises)
       .where(isNull(exercises.deletedAt));
 
-    const available = allExercises
-      .filter((e) => !currentExerciseIds.includes(e.id) && e.type === "strength")
+    const candidates = allExercises.filter(
+      (e) => !currentExerciseIds.includes(e.id) && e.type === "strength"
+    );
+    if (candidates.length === 0) return null;
+
+    const available = candidates
       .map((e) => `"${e.name}" (${e.muscleGroups.join(", ")})`)
       .join(", ");
 
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 128,
-      messages: [
-        {
-          role: "user",
-          content: `A user is feeling great mid-workout. Suggest ONE bonus exercise from this list to add: ${available}. Return JSON only: { "exerciseName": "exact name", "reason": "one short sentence" }`,
+    return await generateJSON<{ exerciseName: string; reason: string }>({
+      prompt: `A user is feeling great mid-workout. Suggest ONE bonus exercise from this list to add: ${available}. Give the reason in one short sentence.`,
+      schemaName: "bonus_exercise",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["exerciseName", "reason"],
+        properties: {
+          exerciseName: { type: "string", enum: candidates.map((e) => e.name) },
+          reason: { type: "string" },
         },
-      ],
+      },
     });
-
-    const text =
-      message.content[0].type === "text" ? message.content[0].text.trim() : "";
-    const jsonText = text.replace(/^```json?\n?/, "").replace(/\n?```$/, "");
-    return JSON.parse(jsonText);
   } catch {
     return null;
   }
