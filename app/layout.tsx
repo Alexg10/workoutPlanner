@@ -1,24 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Urbanist } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const urbanist = Urbanist({
+  variable: "--font-urbanist",
   subsets: ["latin"],
 });
 
 export const viewport: Viewport = {
-  themeColor: "#7C5CF6",
+  themeColor: "#17171a",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
   title: "Workout Planner",
-  description: "AI-powered personal workout tracker",
+  description: "Ton carnet d'entraînement, avec un coach IA",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -33,8 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${geistSans.variable} antialiased`}>
+    <html lang="fr" className={`dark ${urbanist.variable}`}>
+      <body className="antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

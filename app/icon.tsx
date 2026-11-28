@@ -9,7 +9,7 @@ export default function Icon() {
       style={{
         width: "100%",
         height: "100%",
-        background: "linear-gradient(145deg, #8B6CF6, #5C3FD6)",
+        background: "#f4602f",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -22,7 +22,7 @@ export default function Icon() {
           style={{
             width: 80,
             height: 210,
-            background: "white",
+            background: "#17171a",
             borderRadius: 20,
           }}
         />
@@ -31,7 +31,7 @@ export default function Icon() {
           style={{
             width: 260,
             height: 44,
-            background: "white",
+            background: "#17171a",
             borderRadius: 22,
           }}
         />
@@ -40,7 +40,7 @@ export default function Icon() {
           style={{
             width: 80,
             height: 210,
-            background: "white",
+            background: "#17171a",
             borderRadius: 20,
           }}
         />

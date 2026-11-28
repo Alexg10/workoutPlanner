@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Trophy, Clock, Dumbbell, CheckCircle2, ArrowLeft } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
+import { SessionFeedback } from "@/components/session-feedback";
 
 function formatDuration(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -39,27 +41,39 @@ export default async function ReviewPage({
       .map((s) => ({ ...s, exerciseName: ex.exercise.name }))
   );
 
-  const feelingEmoji = {
-    great: "💪",
-    okay: "👍",
-    tired: "😮‍💨",
+  const feelingLabel = {
+    great: "En pleine forme",
+    okay: "Ça allait",
+    tired: "Fatigué",
   };
+  const totalSets = session.exercises.flatMap((ex) =>
+    ex.isMobilityBlock ? [] : ex.sets
+  ).length;
 
   return (
-    <div className="p-4 space-y-5">
+    <div className="p-4 pb-8 space-y-5">
       <div className="pt-4 flex items-center gap-3">
         <Link href="/dashboard">
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" aria-label="Retour">
             <ArrowLeft className="size-4" />
           </Button>
         </Link>
         <div>
-          <h1 className="text-xl font-semibold">Session summary</h1>
+          <h1 className="text-xl font-semibold">Bilan de la séance</h1>
           <p className="text-xs text-muted-foreground">
-            {format(parseISO(session.date), "EEEE d MMMM")}
+            {format(parseISO(session.date), "EEEE d MMMM", { locale: fr })}
           </p>
         </div>
       </div>
+
+      {session.status === "completed" && (
+        <SessionFeedback
+          sessionId={session.id}
+          initialFeedback={session.feedback}
+          doneSets={completedSets.length}
+          totalSets={totalSets}
+        />
+      )}
 
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-2">
@@ -71,23 +85,23 @@ export default async function ReviewPage({
                 ? `${Math.round(session.durationSeconds / 60)}m`
                 : "—"}
             </p>
-            <p className="text-[10px] text-muted-foreground">duration</p>
+            <p className="text-[10px] text-muted-foreground">durée</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-3 pb-3 text-center">
             <Dumbbell className="size-4 mx-auto mb-1 text-muted-foreground" />
             <p className="text-sm font-bold">{completedSets.length}</p>
-            <p className="text-[10px] text-muted-foreground">sets done</p>
+            <p className="text-[10px] text-muted-foreground">séries faites</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-3 pb-3 text-center">
             <CheckCircle2 className="size-4 mx-auto mb-1 text-muted-foreground" />
             <p className="text-sm font-bold">
-              {Math.round(totalVolume).toLocaleString()} kg
+              {Math.round(totalVolume).toLocaleString("fr-FR")} kg
             </p>
-            <p className="text-[10px] text-muted-foreground">total volume</p>
+            <p className="text-[10px] text-muted-foreground">volume total</p>
           </CardContent>
         </Card>
       </div>
@@ -96,9 +110,8 @@ export default async function ReviewPage({
       {session.feelingCheck && (
         <Card>
           <CardContent className="pt-3 pb-3 flex items-center gap-2">
-            <span className="text-lg">{feelingEmoji[session.feelingCheck]}</span>
-            <p className="text-sm text-muted-foreground capitalize">
-              Felt {session.feelingCheck}
+            <p className="text-sm text-muted-foreground">
+              À mi-séance : {feelingLabel[session.feelingCheck]}
             </p>
           </CardContent>
         </Card>
@@ -107,7 +120,7 @@ export default async function ReviewPage({
       {/* Exercises detail */}
       <div>
         <h2 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
-          Exercises
+          Exercices
         </h2>
         <div className="space-y-3">
           {session.exercises.map((ex) => {
@@ -128,7 +141,7 @@ export default async function ReviewPage({
                       variant={ex.isMobilityBlock ? "secondary" : "outline"}
                       className="text-[10px] py-0"
                     >
-                      {ex.isMobilityBlock ? "mobility" : "strength"}
+                      {ex.isMobilityBlock ? "mobilité" : "force"}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -141,7 +154,7 @@ export default async function ReviewPage({
                         className="flex items-center justify-between text-sm"
                       >
                         <span className="text-muted-foreground text-xs">
-                          Set {s.setNumber}
+                          Série {s.setNumber}
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">
@@ -162,7 +175,7 @@ export default async function ReviewPage({
                   <CardContent className="px-4 pb-3 pt-0">
                     <Separator className="mb-2" />
                     <p className="text-xs text-muted-foreground">
-                      {ex.mobilityDone ? "✓ Completed" : "Skipped"}
+                      {ex.mobilityDone ? "Fait" : "Non fait"}
                     </p>
                   </CardContent>
                 )}
@@ -175,11 +188,11 @@ export default async function ReviewPage({
       <div className="flex gap-2 pb-4">
         <Link href="/dashboard" className="flex-1">
           <Button variant="outline" className="w-full">
-            Dashboard
+            Accueil
           </Button>
         </Link>
         <Link href="/session/new" className="flex-1">
-          <Button className="w-full">New session</Button>
+          <Button className="w-full">Nouvelle séance</Button>
         </Link>
       </div>
     </div>

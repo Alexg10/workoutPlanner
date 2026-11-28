@@ -11,6 +11,8 @@ import {
 import { eq, desc, and, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { format } from "date-fns";
+import { FEEDBACK_MAX_LENGTH } from "@/lib/feedback";
+import { proposedLoad } from "@/lib/loads";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,6 +51,7 @@ export type FullSession = {
   aiRationale: string | null;
   feelingCheck: "great" | "okay" | "tired" | null;
   durationSeconds: number | null;
+  feedback: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
   exercises: SessionExerciseItem[];
@@ -112,6 +115,7 @@ async function assembleSession(sessionId: number): Promise<FullSession | null> {
     aiRationale: session.aiRationale,
     feelingCheck: session.feelingCheck,
     durationSeconds: session.durationSeconds,
+    feedback: session.feedback,
     startedAt: session.startedAt,
     completedAt: session.completedAt,
     exercises: assembledExercises,
@@ -277,6 +281,15 @@ export async function completeSession(sessionId: number, startedAt: Date) {
   revalidatePath("/history");
 }
 
+export async function saveSessionFeedback(sessionId: number, feedback: string) {
+  const text = feedback.trim().slice(0, FEEDBACK_MAX_LENGTH);
+  await db
+    .update(sessions)
+    .set({ feedback: text || null })
+    .where(eq(sessions.id, sessionId));
+  revalidatePath(`/session/${sessionId}/review`);
+}
+
 export async function getSessionHistory() {
   const rows = await db
     .select()
@@ -355,18 +368,22 @@ export async function addExerciseToSession(
     })
     .returning();
 
+  // Mobility has no load
+  const load = (kg: string | null) =>
+    match.type === "mobility" ? "0" : proposedLoad(match.name, parseFloat(kg ?? "0")).toString();
+
   const setsToInsert =
     lastSets && lastSets.length > 0
       ? lastSets.map((s, i) => ({
           sessionExerciseId: se.id,
           setNumber: i + 1,
           plannedReps: s.actualReps ?? s.plannedReps ?? 10,
-          plannedWeightKg: s.actualWeightKg ?? s.plannedWeightKg ?? "0",
+          plannedWeightKg: load(s.actualWeightKg ?? s.plannedWeightKg),
         }))
       : [
-          { sessionExerciseId: se.id, setNumber: 1, plannedReps: 10, plannedWeightKg: "0" },
-          { sessionExerciseId: se.id, setNumber: 2, plannedReps: 10, plannedWeightKg: "0" },
-          { sessionExerciseId: se.id, setNumber: 3, plannedReps: 10, plannedWeightKg: "0" },
+          { sessionExerciseId: se.id, setNumber: 1, plannedReps: 10, plannedWeightKg: load(null) },
+          { sessionExerciseId: se.id, setNumber: 2, plannedReps: 10, plannedWeightKg: load(null) },
+          { sessionExerciseId: se.id, setNumber: 3, plannedReps: 10, plannedWeightKg: load(null) },
         ];
 
   const insertedSets = await db.insert(sets).values(setsToInsert).returning();

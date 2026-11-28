@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { getTodaySession, getSessionHistory } from "@/lib/actions/sessions";
-import { checkAIPrerequisites } from "@/lib/actions/ai";
 import { getProfile } from "@/lib/actions/profile";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { GenerateSessionButton } from "@/components/generate-session-button";
 import { format, parseISO, eachDayOfInterval, subDays } from "date-fns";
 import { Flame, CalendarDays, Dumbbell, ChevronRight, Sparkles } from "lucide-react";
 
@@ -29,10 +27,9 @@ function last30DaysCount(dates: string[]): number {
 }
 
 export default async function DashboardPage() {
-  const [todaySession, history, aiPrereqs, profile] = await Promise.all([
+  const [todaySession, history, profile] = await Promise.all([
     getTodaySession(),
     getSessionHistory(),
-    checkAIPrerequisites(),
     getProfile(),
   ]);
 
@@ -186,21 +183,9 @@ export default async function DashboardPage() {
           </div>
         ) : (
           <div className="bg-card rounded-2xl p-4 border border-border/50 space-y-3">
-            <GenerateSessionButton
-              aiReady={aiPrereqs.ready}
-              sessionsCompleted={aiPrereqs.sessionsCompleted}
-              sessionsNeeded={aiPrereqs.sessionsNeeded}
-            />
-            <div className="relative flex items-center gap-3">
-              <div className="flex-1 h-px bg-border" />
-              <span className="text-xs text-muted-foreground">or</span>
-              <div className="flex-1 h-px bg-border" />
-            </div>
-            <Link href="/session/new">
-              <Button variant="secondary" className="w-full rounded-xl">
-                Build manually
-              </Button>
-            </Link>
+            <Button asChild className="w-full">
+              <Link href="/session/new">Nouvelle séance</Link>
+            </Button>
           </div>
         )}
       </div>

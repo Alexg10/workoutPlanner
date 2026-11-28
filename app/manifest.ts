@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Workout Planner",
     short_name: "Workout",
-    description: "AI-powered personal workout tracker",
+    description: "Ton carnet d'entraînement, avec un coach IA",
     start_url: "/",
     display: "standalone",
-    background_color: "#0d0b1a",
-    theme_color: "#7C5CF6",
+    background_color: "#17171a",
+    theme_color: "#17171a",
     orientation: "portrait-primary",
     icons: [
       {

@@ -65,6 +65,7 @@ export const sessions = pgTable("sessions", {
   aiGenerated: boolean("ai_generated").notNull().default(false),
   aiRationale: text("ai_rationale"),
   feelingCheck: feelingCheckEnum("feeling_check"),
+  feedback: text("feedback"), // free-text debrief written after the session
   durationSeconds: integer("duration_seconds"),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
