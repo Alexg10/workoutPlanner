@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getExerciseProgress, getExerciseById, getAllExercisesWithPR } from "@/lib/actions/progress";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Trophy } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
+import { ArrowLeft } from "lucide-react";
+import { getExerciseById, getProgress } from "@/lib/actions/progress";
+import { VideoLink } from "@/components/video-link";
+import { muscleLabel } from "@/lib/muscles";
 import { ProgressChart } from "./progress-chart";
 
 export default async function ExerciseProgressPage({
@@ -13,128 +13,69 @@ export default async function ExerciseProgressPage({
 }: {
   params: Promise<{ exerciseId: string }>;
 }) {
-  const { exerciseId } = await params;
-  const id = parseInt(exerciseId);
+  const id = parseInt((await params).exerciseId);
+  if (Number.isNaN(id)) notFound();
 
-  const [exercise, allWithPR, points] = await Promise.all([
-    getExerciseById(id),
-    getAllExercisesWithPR(),
-    getExerciseProgress(id),
-  ]);
-
+  const [exercise, [progress]] = await Promise.all([getExerciseById(id), getProgress(id)]);
   if (!exercise) notFound();
-
-  const meta = allWithPR.find((e) => e.id === id);
-
-  const firstWeight = points[0]?.bestWeightKg ?? null;
-  const lastWeight = points.at(-1)?.bestWeightKg ?? null;
-  const improvement =
-    firstWeight && lastWeight && firstWeight > 0
-      ? Math.round(((lastWeight - firstWeight) / firstWeight) * 100)
-      : null;
+  const points = progress?.points ?? [];
 
   return (
-    <div className="p-4 space-y-5">
-      <div className="pt-4 flex items-center gap-3">
-        <Link href="/progress">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="size-4" />
-          </Button>
+    <div className="space-y-4 p-4 pb-8">
+      <header className="flex items-center gap-3 pt-4">
+        <Link
+          href="/progress"
+          aria-label="Retour aux progrès"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary"
+        >
+          <ArrowLeft className="size-5" />
         </Link>
-        <div>
-          <h1 className="text-xl font-semibold">{exercise.name}</h1>
-          <div className="flex items-center gap-2 mt-0.5">
-            <Badge variant={exercise.type === "strength" ? "default" : "secondary"} className="text-[10px] py-0">
-              {exercise.type}
-            </Badge>
-            {exercise.muscleGroups.slice(0, 2).map((m) => (
-              <span key={m} className="text-xs text-muted-foreground">{m}</span>
-            ))}
-          </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl leading-tight font-extrabold">{exercise.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {exercise.muscleGroups.map(muscleLabel).join(", ")}
+          </p>
         </div>
-      </div>
+        <VideoLink exercise={exercise} compact />
+      </header>
 
-      {/* PR + stats */}
-      {meta && (
-        <div className="grid grid-cols-3 gap-2">
-          <Card>
-            <CardContent className="pt-3 pb-3 text-center">
-              <div className="flex items-center justify-center gap-1 mb-1">
-                <Trophy className="size-3.5 text-yellow-500" />
-              </div>
-              <p className="text-sm font-bold">
-                {meta.pr ? `${meta.pr.bestWeightKg} kg` : "—"}
-              </p>
-              <p className="text-[10px] text-muted-foreground">PR weight</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-3 pb-3 text-center">
-              <p className="text-sm font-bold mt-5">{meta.sessionCount}</p>
-              <p className="text-[10px] text-muted-foreground">sessions</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-3 pb-3 text-center">
-              <p className="text-sm font-bold mt-5">
-                {improvement !== null
-                  ? `${improvement > 0 ? "+" : ""}${improvement}%`
-                  : "—"}
-              </p>
-              <p className="text-[10px] text-muted-foreground">progress</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Chart */}
-      {points.length >= 2 ? (
-        <ProgressChart data={points} />
-      ) : points.length === 1 ? (
-        <Card>
-          <CardContent className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Need at least 2 sessions to show a chart.
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              First logged: {format(parseISO(points[0].date), "d MMM yyyy")} —{" "}
-              {points[0].bestWeightKg} kg × {points[0].bestReps}
-            </p>
-          </CardContent>
-        </Card>
+      {points.length === 0 ? (
+        <p className="rounded-[2rem] bg-card p-5 text-base font-semibold">
+          Aucune série enregistrée dans une séance terminée.
+        </p>
       ) : (
-        <Card>
-          <CardContent className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">No data yet.</p>
-          </CardContent>
-        </Card>
-      )}
+        <>
+          <ProgressChart points={points} />
 
-      {/* Session log */}
-      {points.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-            Session log
-          </h2>
-          <div className="space-y-1.5">
-            {[...points].reverse().map((p) => (
-              <div
-                key={p.date}
-                className="flex items-center justify-between text-sm py-2 border-b last:border-0"
-              >
-                <span className="text-muted-foreground text-xs">
-                  {format(parseISO(p.date), "EEE d MMM yyyy")}
-                </span>
-                <div className="text-right">
-                  <span className="font-medium">{p.bestWeightKg} kg × {p.bestReps}</span>
-                  <span className="text-xs text-muted-foreground ml-2">
-                    {p.totalVolume} kg vol.
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          <section className="rounded-[2rem] bg-card p-5">
+            <h2 className="text-xl font-extrabold">Séances</h2>
+            <ul className="mt-2 divide-y">
+              {[...points].reverse().map((p) => (
+                <li key={p.sessionId}>
+                  <Link
+                    href={`/session/${p.sessionId}/review`}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <span className="text-sm font-semibold text-muted-foreground">
+                      {format(parseISO(p.date), "EEE d MMM yyyy", { locale: fr })}
+                    </span>
+                    <span className="text-right tabular-nums">
+                      <span className="block text-base font-extrabold">
+                        {p.bestWeightKg > 0
+                          ? `${p.bestWeightKg.toLocaleString("fr-FR")} kg × ${p.bestReps}`
+                          : `${p.bestReps} reps`}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {p.totalReps} reps
+                        {p.totalVolume > 0 && `, ${p.totalVolume.toLocaleString("fr-FR")} kg de volume`}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
       )}
     </div>
   );

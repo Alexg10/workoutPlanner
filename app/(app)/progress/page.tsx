@@ -1,96 +1,84 @@
 import Link from "next/link";
-import { getAllExercisesWithPR, getMuscleRecencyMap } from "@/lib/actions/progress";
-import { Card, CardContent } from "@/components/ui/card";
-import { Trophy, ChevronRight } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import { fr } from "date-fns/locale";
+import { ArrowRight } from "lucide-react";
+import { getMuscleRecencyMap, getProgress } from "@/lib/actions/progress";
 import { BodyMap } from "@/components/body-map";
+import { Sparkline } from "@/components/sparkline";
+import { availableMetrics, formatChange, formatValue, METRICS } from "@/lib/progress-series";
 
 export default async function ProgressPage() {
-  const [exercises, recencyMap] = await Promise.all([
-    getAllExercisesWithPR(),
-    getMuscleRecencyMap(),
-  ]);
+  const [exercises, recencyMap] = await Promise.all([getProgress(), getMuscleRecencyMap()]);
 
-  const strength = exercises.filter((e) => e.type === "strength");
-  const mobility = exercises.filter((e) => e.type === "mobility");
-
-  function ExerciseGroup({ title, items }: { title: string; items: typeof exercises }) {
-    if (items.length === 0) return null;
-    return (
-      <div>
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">
-          {title}
-        </h2>
-        <div className="space-y-2">
-          {items.map((ex) => (
-            <Link key={ex.id} href={`/progress/${ex.id}`}>
-              <Card className="hover:bg-muted/50 transition-colors">
-                <CardContent className="py-3 flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium truncate">{ex.name}</p>
-                      {ex.pr && <Trophy className="size-3.5 text-yellow-500 shrink-0" />}
-                    </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      {ex.pr ? (
-                        <p className="text-xs text-muted-foreground">
-                          PR: <span className="font-medium text-foreground">{ex.pr.bestWeightKg} kg × {ex.pr.bestReps}</span>
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">No strength data</p>
-                      )}
-                      <span className="text-xs text-muted-foreground">·</span>
-                      <p className="text-xs text-muted-foreground">
-                        {ex.sessionCount} session{ex.sessionCount !== 1 ? "s" : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {ex.lastDate && (
-                      <span className="text-xs text-muted-foreground">
-                        {format(parseISO(ex.lastDate), "d MMM")}
-                      </span>
-                    )}
-                    <ChevronRight className="size-4 text-muted-foreground" />
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  // Mobility has no load or reps to follow. Most recently trained first.
+  const strength = exercises
+    .filter((e) => e.type === "strength")
+    .sort((a, b) => {
+      const [last, other] = [a, b].map((e) => e.points[e.points.length - 1]);
+      return other.date.localeCompare(last.date) || other.sessionId - last.sessionId;
+    });
 
   return (
-    <div className="p-4 space-y-5 pb-6">
-      <div className="pt-4">
-        <h1 className="text-2xl font-bold">Progress</h1>
-        <p className="text-sm text-muted-foreground">
-          {exercises.length} exercise{exercises.length !== 1 ? "s" : ""} tracked
-        </p>
-      </div>
+    <div className="space-y-3 p-4 pb-8">
+      <h1 className="pt-4 pb-1 text-4xl font-extrabold tracking-tight">Progrès</h1>
 
-      {/* Muscle recency map */}
-      <div className="bg-card rounded-2xl p-4 border border-border/50">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-4">
-          Muscle coverage
-        </p>
+      {strength.length === 0 ? (
+        <div className="rounded-[2rem] bg-lemon p-5 text-ink">
+          <p className="text-2xl leading-tight font-extrabold">Tes courbes commencent ici</p>
+          <p className="mt-2 text-base font-semibold">
+            Valide des séries et termine une séance : chaque exercice aura son graphique.
+          </p>
+          <Link
+            href="/session/new"
+            className="mt-4 flex h-14 items-center justify-center rounded-full bg-ink text-lg font-extrabold text-white"
+          >
+            Nouvelle séance
+          </Link>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {strength.map((ex) => {
+            const metric = availableMetrics(ex.points)[0];
+            const latest = ex.points[ex.points.length - 1];
+            const change = formatChange(ex.points, metric);
+            return (
+              <li key={ex.id}>
+                <Link
+                  href={`/progress/${ex.id}`}
+                  className="block rounded-[2rem] bg-card p-5 transition-transform active:scale-[0.98]"
+                >
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-lg font-extrabold">{ex.name}</span>
+                    <ArrowRight className="size-5 shrink-0 text-muted-foreground" />
+                  </span>
+                  <span className="mt-2 flex items-end justify-between gap-3">
+                    <span>
+                      <span className="block text-4xl leading-none font-black tracking-tight tabular-nums">
+                        {formatValue(latest[metric], metric)}
+                      </span>
+                      <span className="mt-2 block text-sm font-semibold text-muted-foreground">
+                        {METRICS[metric].label},{" "}
+                        {format(parseISO(latest.date), "d MMM", { locale: fr })}
+                      </span>
+                    </span>
+                    <Sparkline values={ex.points.map((p) => p[metric])} />
+                  </span>
+                  <span className="mt-3 inline-block rounded-full bg-secondary px-3 py-1 text-sm font-bold">
+                    {change === null
+                      ? "1 séance, la courbe démarre à la 2e"
+                      : `${change} sur ${ex.points.length} séances`}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <section className="rounded-[2rem] bg-card p-5">
+        <h2 className="mb-4 text-xl font-extrabold">Muscles travaillés</h2>
         <BodyMap recencyMap={recencyMap} />
-      </div>
-
-      {exercises.length > 0 && (
-        <>
-          <ExerciseGroup title="Strength" items={strength} />
-          <ExerciseGroup title="Mobility" items={mobility} />
-        </>
-      )}
-
-      {exercises.length === 0 && (
-        <p className="text-sm text-muted-foreground text-center py-8">
-          Complete sessions to track muscle coverage and exercise progress.
-        </p>
-      )}
+      </section>
     </div>
   );
 }
