@@ -5,6 +5,7 @@ import { WIKI_ARTICLES } from "@/lib/wiki-topics";
 import type { Fiche } from "@/lib/fiches";
 
 const SOURCE_CHARS = 3500; // keeps each request within the free plan's token budget
+const MAX_WORDS = 70; // read in about 15 seconds, between two sets
 
 async function fetchArticle(title: string) {
   const params = new URLSearchParams({
@@ -45,7 +46,7 @@ export async function writeWikiFiche(seenTitles: string[]): Promise<Fiche & { so
 
 Règles :
 - Utilise uniquement des faits écrits dans le SOURCE. N'ajoute aucun chiffre, date ou nom qui n'y figure pas.
-- "text" : 90 à 120 mots, un seul paragraphe, clair et vivant, sans liste.
+- "text" : exactement 3 phrases courtes, 55 mots au maximum au total. Va à l'essentiel : les 2 ou 3 faits les plus intéressants, en français simple.
 - "title" : court.
 - "questions" : exactement 3 questions dont la réponse se trouve explicitement dans ton "text". Réponses courtes.
 
@@ -72,15 +73,18 @@ ${article.text}`,
     },
   });
 
-  const words = result.text.trim().split(/\s+/).length;
-  if (words < 60 || words > 160 || result.questions.length < 3) {
-    throw new Error(`Unusable fiche for "${title}": ${words} words`);
+  const text = result.text.trim();
+  const words = text.split(/\s+/).length;
+  // A period inside a number or an abbreviation is not followed by a capital
+  const sentences = text.split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«])/).length;
+  if (sentences > 3 || words < 20 || words > MAX_WORDS || result.questions.length < 3) {
+    throw new Error(`Unusable fiche for "${title}": ${sentences} sentences, ${words} words`);
   }
   return {
     topic,
     article: title,
     title: result.title,
-    text: result.text.trim(),
+    text,
     questions: result.questions.slice(0, 3).map((q) => [q.question, q.answer]),
     sourceUrl: article.url,
   };

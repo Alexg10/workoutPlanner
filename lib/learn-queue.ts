@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localBlock, toBlock, type LearnStep } from "@/lib/quiz";
 
-const STORAGE_KEY = "learn-queue";
+const STORAGE_KEY = "learn-queue-v2"; // v2: three-sentence fiches
 
 type Queue = {
   /** What is left to show, current step first */

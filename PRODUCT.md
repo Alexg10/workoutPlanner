@@ -27,7 +27,7 @@ A personal workout planner and tracker with AI coaching. It proposes or lets the
 - A new session starts by asking how much time is available; the AI plan fits that duration.
 - The AI plan adapts to what was actually achieved in earlier sessions, the mid-session feeling and a free-text debrief written after a session.
 - Removing an exercise from a plan offers two replacements to choose from.
-- Rest depends on the reps just done (90, 60 or 45 seconds) and is 90 seconds between exercises. During rest, general knowledge fiches (30 to 45 seconds of reading) are followed by questions about them, at most 4 questions per rest. Fiches are written by the AI from hand-picked French Wikipedia articles, with a link to the source; built-in fiches take over when none is available.
+- Rest depends on the reps just done (90, 60 or 45 seconds) and is 90 seconds between exercises. During rest, three-sentence general knowledge fiches are followed by questions about them, at most 4 questions per rest. Fiches are written by the AI from hand-picked French Wikipedia articles, with a link to the source; built-in fiches take over when none is available.
 - Data held: profile (weight, height, age, weekly frequency target), about 30 seeded exercises (strength and mobility) with muscle groups and text instructions, sessions, sets (planned and actual reps and weight), feeling check, personal records.
 - Interface language: French, including AI explanations. Common exercise names stay in English. The current code is in English.
 
